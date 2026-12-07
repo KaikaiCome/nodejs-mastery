@@ -9,21 +9,30 @@
 | `mini-koa` | 无 | `node examples/mini-koa/app.js` | [Koa](../framework/koa) |
 | `express-basic` | express, zod | `cd examples/express-basic && npm i && npm start` | [Express](../framework/express)、[工程化](../engineering/foundation) |
 | `bff-aggregation` | 无 | `node examples/bff-aggregation/server.js` | [BFF 聚合](../bff/aggregation)、[稳定性](../bff/resilience) |
+| `realtime` | 无 | `npm run realtime`（http://127.0.0.1:3100） | [SSE](../realtime/sse)、[WebSocket](../realtime/websocket)、[WebRTC](../realtime/webrtc) |
+| `realtime-socketio` | socket.io | `cd examples/realtime-socketio && npm ci && npm start` | [Socket.IO](../realtime/socketio) |
+| `realtime-grpc` | @grpc/grpc-js 等 | `cd examples/realtime-grpc && npm ci && npm start` | [gRPC](../realtime/grpc) |
 | `troubleshooting` | 无 | `node --inspect examples/troubleshooting/server.js` | [内存与 CPU](../troubleshooting/memory-cpu) |
 
-另有 9 个自动判分的[动手实验](../guide/labs)位于 `labs/` 目录。
+另有 11 个自动判分的[动手实验](../guide/labs)位于 `labs/` 目录。
 
 运行测试：
 
 ```bash
-npm test                 # mini-koa + bff-aggregation + shop + 全部实验的参考答案
-npm run test:examples    # 只跑 mini-koa 与 bff-aggregation
+npm test                 # mini-koa + bff-aggregation + realtime + shop + 全部实验的参考答案
+npm run test:examples    # 只跑 mini-koa、bff-aggregation 与 realtime
 npm run test:shop        # 只跑主线项目
 npm run test:labs        # 校验全部实验的参考答案
 
 # express-basic 有自己的依赖
 npm ci --prefix examples/express-basic
 npm run test:express
+
+# Socket.IO 与 gRPC 示例同样有自己的依赖
+npm ci --prefix examples/realtime-socketio
+npm ci --prefix examples/realtime-grpc
+npm run test:socketio
+npm run test:grpc
 ```
 
 CI（`.github/workflows/ci.yml`）在 Node 22 与 24 上运行以上全部测试和站点构建。

@@ -1,0 +1,16 @@
+{
+  "name": "realtime-grpc",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@grpc/grpc-js": "^1.14.7",
+    "@grpc/proto-loader": "^0.8.1"
+  },
+  "engines": {
+    "node": ">=22.13"
+  }
+}

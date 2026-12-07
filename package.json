@@ -12,11 +12,14 @@
     "build": "vitepress build docs",
     "preview": "vitepress preview docs",
     "test": "npm run test:examples && npm run test:shop && npm run test:labs",
-    "test:examples": "node --test examples/mini-koa/mini-koa.test.js examples/bff-aggregation/bff.test.js",
+    "test:examples": "node --test examples/mini-koa/mini-koa.test.js examples/bff-aggregation/bff.test.js examples/realtime/realtime.test.js",
     "test:shop": "node --test \"examples/shop/test/*.test.js\"",
     "test:labs": "node labs/run.js --all --solution",
     "test:express": "npm --prefix examples/express-basic test",
+    "test:socketio": "npm --prefix examples/realtime-socketio test",
+    "test:grpc": "npm --prefix examples/realtime-grpc test",
     "shop": "node examples/shop/start.js",
+    "realtime": "node examples/realtime/server.js",
     "lab": "node labs/run.js"
   },
   "devDependencies": {

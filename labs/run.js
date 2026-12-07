@@ -15,6 +15,8 @@ const LABS = [
   ['resilient-call', '弹性调用：deadline、单次超时与幂等重试'],
   ['graceful-shutdown', '优雅停机：排空请求、关闭 keep-alive、强制退出兜底'],
   ['security', '安全防护：原型链污染与 SSRF 校验'],
+  ['ws-frame', 'WebSocket 帧编解码：握手、掩码、半包粘包与防御性校验'],
+  ['sse-parser', 'SSE 序列化与增量解析：换行、BOM、Last-Event-ID'],
 ]
 
 const labsDir = path.dirname(fileURLToPath(import.meta.url))

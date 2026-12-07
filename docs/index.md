@@ -4,7 +4,7 @@ layout: home
 hero:
   name: Node.js 精通之路
   text: 从高级前端到全栈 / BFF 架构师
-  tagline: 核心原理 · Express/Koa · BFF · 企业级工程化 · 架构设计 · 疑难排查 · 9 个自动判分实验 · 一个可运行的全栈主线项目
+  tagline: 核心原理 · Express/Koa · BFF · 实时通信与 RPC · 企业级工程化 · 架构设计 · 疑难排查 · 11 个自动判分实验 · 一个可运行的全栈主线项目
   actions:
     - theme: brand
       text: 开始学习路线
@@ -26,6 +26,9 @@ features:
   - icon: 🔗
     title: BFF 实战
     details: 接口聚合裁剪、并发编排、鉴权会话、超时重试熔断降级、缓存、GraphQL 与 SSR 网关。
+  - icon: 📡
+    title: 实时通信与 RPC
+    details: SSE、WebSocket、Socket.IO、gRPC、WebRTC 从协议字节到百万连接：背压、断线续传、可靠投递、NAT 穿透与系统设计。
   - icon: 🏗️
     title: 企业级工程化
     details: 分层架构、配置、日志、统一错误、参数校验、数据库/Redis、测试、安全、CI/CD。
@@ -37,7 +40,7 @@ features:
     details: 内存泄漏、CPU 100%、事件循环阻塞、socket hang up、502、EMFILE 等的定位方法与修复。
   - icon: 🧪
     title: 自动判分实验
-    details: 9 个实验覆盖超时竞态、背压、优雅停机、缓存击穿、SSRF 等易错点，测试全部通过才算掌握。
+    details: 11 个实验覆盖超时竞态、背压、WebSocket 帧协议、优雅停机、缓存击穿、SSRF 等易错点，测试全部通过才算掌握。
   - icon: 🛒
     title: 全栈主线项目
     details: 4 个服务 + 前端的电商系统：防超卖、幂等下单、状态机、Outbox、BFF 降级、优雅关闭，配破坏实验与练习。

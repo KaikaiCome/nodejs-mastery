@@ -36,6 +36,8 @@ npm run lab -- async-control --solution   # 查看参考答案能否通过（卡
 | [`resilient-call`](https://github.com/KaikaiCome/nodejs-mastery/tree/main/labs/resilient-call) | [稳定性](../bff/resilience) | 弹性调用客户端 | deadline、单次超时、只重试幂等请求 |
 | [`graceful-shutdown`](https://github.com/KaikaiCome/nodejs-mastery/tree/main/labs/graceful-shutdown) | [进程与集群](../core/process) | 优雅停机 | 排空请求、keep-alive 连接、强制退出兜底 |
 | [`security`](https://github.com/KaikaiCome/nodejs-mastery/tree/main/labs/security) | [安全](../engineering/security) | 安全合并与 URL 校验 | 原型链污染、SSRF（私网地址、IP 变体写法） |
+| [`sse-parser`](https://github.com/KaikaiCome/nodejs-mastery/tree/main/labs/sse-parser) | [SSE](../realtime/sse) | SSE 编码与流式解析器 | 跨 chunk 的 CRLF、多行 data、`id`/`retry` 规则、多字节 UTF-8 截断 |
+| [`ws-frame`](https://github.com/KaikaiCome/nodejs-mastery/tree/main/labs/ws-frame) | [WebSocket](../realtime/websocket) | WebSocket 握手与帧编解码 | 掩码、7/16/64 位长度、半包与粘包、控制帧约束、关闭码 |
 
 ## 之后做什么
 

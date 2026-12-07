@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>WebSocket 聊天</title>
+  <style>
+    body{font:14px/1.6 system-ui;max-width:760px;margin:24px auto;padding:0 16px}
+    #log{height:360px;overflow:auto;border:1px solid #ccc;padding:8px;background:#fafafa}
+    .sys{color:#888}.pending{opacity:.5}.me{color:#0a7}
+    input{padding:4px}
+  </style>
+</head>
+<body>
+  <h2>WebSocket 聊天</h2>
+  <p>
+    用户 <input id="user" value="alice" size="8" />
+    房间 <input id="room" value="lobby" size="8" />
+    <button id="connect">连接</button>
+    <button id="drop">模拟断网</button>
+    状态：<b id="state">未连接</b>
+  </p>
+  <div id="log"></div>
+  <form id="form"><input id="text" size="60" placeholder="输入消息回车发送" /> <button>发送</button></form>
+  <p class="sys">打开两个标签页用不同用户名体验；点“模拟断网”后继续发消息，重连后未确认的消息会自动重发、错过的消息会自动补齐。</p>
+<script type="module">
+const $ = (id) => document.getElementById(id)
+const log = (html, cls = '') => { const p = document.createElement('div'); p.className = cls; p.innerHTML = html; $('log').append(p); $('log').scrollTop = 1e9; return p }
+const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c])
+
+class ChatClient {
+  ws = null
+  attempt = 0
+  rooms = new Map()     // room -> lastSeq（断线重连后从这里继续）
+  pending = new Map()   // clientMsgId -> {room, text, el}：未确认的消息，重连后重发
+  closedByUser = false
+
+  constructor(user) { this.user = user }
+
+  async connect() {
+    $('state').textContent = '连接中…'
+    try {
+      // 1) 用普通 HTTP 鉴权换取一次性票据（浏览器 WebSocket 无法设置 Authorization 头）
+      const res = await fetch('/api/ticket', { method: 'POST', headers: { Authorization: `Bearer ${this.user}` } })
+      if (!res.ok) throw new Error(`ticket ${res.status}`)
+      const { ticket } = await res.json()
+      const proto = location.protocol === 'https:' ? 'wss:' : 'ws:'
+      this.ws = new WebSocket(`${proto}//${location.host}/ws/chat?ticket=${encodeURIComponent(ticket)}`)
+    } catch (err) {
+      return this.scheduleReconnect(String(err))
+    }
+    this.ws.onopen = () => {
+      $('state').textContent = '已连接'
+      for (const [room, since] of this.rooms) this.send({ type: 'join', room, since })
+      for (const [clientMsgId, m] of this.pending) this.send({ type: 'say', room: m.room, text: m.text, clientMsgId })
+    }
+    this.ws.onmessage = (e) => this.onMessage(JSON.parse(e.data))
+    this.ws.onclose = (e) => {
+      $('state').textContent = `已断开 (${e.code})`
+      if (!this.closedByUser) this.scheduleReconnect(`close ${e.code}`)
+    }
+  }
+
+  // 指数退避 + 全抖动：服务端重启时成千上万个客户端不会在同一毫秒涌回来（惊群）
+  scheduleReconnect(reason) {
+    const delay = Math.random() * Math.min(30_000, 500 * 2 ** this.attempt++)
+    log(`${esc(reason)}，${Math.round(delay)}ms 后重连`, 'sys')
+    setTimeout(() => this.connect(), delay)
+  }
+
+  send(obj) {
+    if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(obj))
+  }
+
+  join(room) {
+    if (!this.rooms.has(room)) this.rooms.set(room, 0)
+    this.send({ type: 'join', room, since: this.rooms.get(room) })
+  }
+
+  say(room, text) {
+    const clientMsgId = crypto.randomUUID()
+    const el = log(`<span class="me">${esc(this.user)}</span>: ${esc(text)}`, 'pending')
+    this.pending.set(clientMsgId, { room, text, el })
+    this.send({ type: 'say', room, text, clientMsgId })
+  }
+
+  onMessage(msg) {
+    switch (msg.type) {
+      case 'welcome':
+        // 收到应用层欢迎消息才算真正连上，此时才重置退避；只看 TCP/握手成功会在服务端“接受即崩溃”时疯狂重试
+        this.attempt = 0
+        return log(`欢迎 ${esc(msg.user)}`, 'sys')
+      case 'joined':
+        if (msg.truncated) log('离线太久，部分历史已过期，请刷新获取全量', 'sys')
+        return log(`已加入 #${esc(msg.room)}（lastSeq=${msg.lastSeq}）`, 'sys')
+      case 'ack': {
+        const p = this.pending.get(msg.clientMsgId)
+        if (p) { p.el.classList.remove('pending'); this.pending.delete(msg.clientMsgId) }
+        return
+      }
+      case 'message': {
+        const last = this.rooms.get(msg.room) ?? 0
+        if (msg.seq <= last) return // 补发与实时推送可能重叠，按 seq 去重
+        this.rooms.set(msg.room, msg.seq)
+        if (msg.from === this.user && !msg.replay) return // 自己的消息已在本地乐观展示
+        return log(`<b>${esc(msg.from)}</b>: ${esc(msg.text)} <span class="sys">#${msg.seq}${msg.replay ? ' 补发' : ''}</span>`)
+      }
+      case 'error': return log(`错误：${esc(msg.code)}`, 'sys')
+    }
+  }
+}
+
+let client
+$('connect').onclick = async () => {
+  client?.ws?.close(1000); if (client) client.closedByUser = true
+  client = new ChatClient($('user').value)
+  await client.connect()
+  client.join($('room').value)
+}
+$('drop').onclick = () => client?.ws?.close(4000, 'simulated drop')
+$('form').onsubmit = (e) => {
+  e.preventDefault()
+  if (client && $('text').value) client.say($('room').value, $('text').value)
+  $('text').value = ''
+}
+</script>
+</body>
+</html>

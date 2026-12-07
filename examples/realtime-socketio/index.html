@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>Socket.IO 聊天</title>
+  <style>body{font:14px/1.6 system-ui;max-width:720px;margin:24px auto;padding:0 16px}#log{height:320px;overflow:auto;border:1px solid #ccc;padding:8px}</style>
+</head>
+<body>
+  <h2>Socket.IO 聊天</h2>
+  <p>
+    token <select id="token"><option>token-alice</option><option>token-bob</option><option>token-carol</option></select>
+    <button id="go">连接并加入 #lobby</button>
+    <button id="drop">模拟断网（engine.close）</button>
+    <span id="state"></span> <i id="typing"></i>
+  </p>
+  <div id="log"></div>
+  <form id="f"><input id="t" size="50" /> <button>发送</button></form>
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const $ = (id) => document.getElementById(id)
+    const log = (s) => { $('log').textContent += s + '\n'; $('log').scrollTop = 1e9 }
+    let socket
+    $('go').onclick = () => {
+      socket?.disconnect()
+      socket = io('/chat', { auth: { token: $('token').value } })
+      socket.on('connect', async () => {
+        $('state').textContent = `已连接 ${socket.id} recovered=${socket.recovered}`
+        if (!socket.recovered) {
+          const res = await socket.timeout(3000).emitWithAck('room:join', 'lobby')
+          log(`加入 lobby，成员：${res.members.join(', ')}`)
+        }
+      })
+      socket.on('connect_error', (err) => log(`connect_error: ${err.message} ${JSON.stringify(err.data ?? {})}`))
+      socket.on('disconnect', (reason) => ($('state').textContent = `断开：${reason}`))
+      socket.on('message', (m) => log(`#${m.id} ${m.from}: ${m.text}`))
+      socket.on('presence', (p) => log(`[${p.user} ${p.online ? '上线' : '下线'}]`))
+      socket.on('typing', (t) => { $('typing').textContent = `${t.user} 正在输入…`; setTimeout(() => ($('typing').textContent = ''), 1500) })
+      socket.on('server:ping', (data, ack) => ack({ pong: Date.now() }))
+      socket.on('app:error', (e) => log(`错误：${e.code}`))
+    }
+    $('drop').onclick = () => socket?.io.engine.close()
+    $('t').oninput = () => socket?.emit('typing', 'lobby')
+    $('f').onsubmit = async (e) => {
+      e.preventDefault()
+      const text = $('t').value
+      $('t').value = ''
+      try {
+        // 带超时的 ack：断线期间 emit 会被缓冲，超时后由业务决定是否重发（同一个 clientMsgId 保证幂等）
+        const res = await socket.timeout(5000).emitWithAck('message:send', { room: 'lobby', text, clientMsgId: crypto.randomUUID() })
+        if (!res.ok) log(`发送失败：${res.code}`)
+      } catch {
+        log('发送超时（未收到 ack）')
+      }
+    }
+  </script>
+</body>
+</html>

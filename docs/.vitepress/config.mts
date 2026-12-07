@@ -14,6 +14,7 @@ export default defineConfig({
       { text: '核心原理', link: '/core/event-loop' },
       { text: 'Express/Koa', link: '/framework/express' },
       { text: 'BFF', link: '/bff/overview' },
+      { text: '实时通信', link: '/realtime/overview' },
       { text: '架构设计', link: '/architecture/backend-thinking' },
       { text: '疑难排查', link: '/troubleshooting/playbook' },
       { text: '实验', link: '/guide/labs' },
@@ -69,7 +70,19 @@ export default defineConfig({
         ]
       },
       {
-        text: '5. 架构设计与后端思维',
+        text: '5. 实时通信与 RPC',
+        items: [
+          { text: '总览：协议选型与心智模型', link: '/realtime/overview' },
+          { text: 'SSE：服务端推送与流式输出', link: '/realtime/sse' },
+          { text: 'WebSocket：协议、背压与可靠性', link: '/realtime/websocket' },
+          { text: 'Socket.IO：房间、ACK 与集群', link: '/realtime/socketio' },
+          { text: 'gRPC：Protobuf、四种调用与治理', link: '/realtime/grpc' },
+          { text: 'WebRTC：信令、NAT 穿透与 SFU', link: '/realtime/webrtc' },
+          { text: '生产实践：容量、扩展与案例设计', link: '/realtime/production' }
+        ]
+      },
+      {
+        text: '6. 架构设计与后端思维',
         items: [
           { text: '后端开发思维', link: '/architecture/backend-thinking' },
           { text: '分层、DDD 与整洁架构', link: '/architecture/ddd' },
@@ -78,14 +91,14 @@ export default defineConfig({
         ]
       },
       {
-        text: '6. 部署与可观测性',
+        text: '7. 部署与可观测性',
         items: [
           { text: 'Docker/PM2/K8s 部署', link: '/ops/deploy' },
           { text: '日志/指标/链路追踪', link: '/ops/observability' }
         ]
       },
       {
-        text: '7. 疑难杂症',
+        text: '8. 疑难杂症',
         items: [
           { text: '故障排查手册', link: '/troubleshooting/playbook' },
           { text: '内存泄漏与 CPU 飙高', link: '/troubleshooting/memory-cpu' },
@@ -93,7 +106,7 @@ export default defineConfig({
         ]
       },
       {
-        text: '8. 全栈主线项目',
+        text: '9. 全栈主线项目',
         items: [
           { text: '项目总览与学习方法', link: '/mainline/overview' },
           { text: '数据层：迁移与事务', link: '/mainline/data' },
@@ -107,7 +120,7 @@ export default defineConfig({
         ]
       },
       {
-        text: '9. 实战与检验',
+        text: '10. 实战与检验',
         items: [
           { text: '毕业项目：企业级 BFF', link: '/project/capstone' },
           { text: '可运行示例说明', link: '/project/examples' },

@@ -30,6 +30,18 @@
 - [ ] Web 端登录态方案对比；BFF Token Handler 模式
 - [ ] GraphQL 的 N+1、复杂度攻击与持久化查询
 
+## 实时通信与 RPC
+
+- [ ] SSE、WebSocket、Socket.IO、gRPC、WebRTC、长轮询的选型依据（方向、浏览器支持、代理、扩展性） · 📡 [总览](../realtime/overview)
+- [ ] SSE 的 `Last-Event-ID` 断线续传、代理缓冲问题、HTTP/1.1 下 6 连接上限 · 🧪 `sse-parser`
+- [ ] 手写 WebSocket 握手与帧解析：掩码、分片、控制帧、关闭码 · 🧪 `ws-frame`
+- [ ] WebSocket 背压：`bufferedAmount`、慢消费者驱逐、广播只序列化一次
+- [ ] 实时消息的 seq + ack + 补发 + 幂等；“补发不全”时如何全量同步
+- [ ] Socket.IO 的 ACK、连接状态恢复、Redis 适配器与粘性会话为何必需
+- [ ] gRPC 四种调用、deadline 传递、状态码与重试、为何需要客户端负载均衡
+- [ ] WebRTC 信令流程、ICE/STUN/TURN、为何多人会议用 SFU 而非 Mesh
+- [ ] 百万长连接：fd/内核参数、Pub/Sub 扇出、优雅发布与重连风暴防御 · 📡 [生产实践](../realtime/production)
+
 ## 工程化与架构
 
 - [ ] 分层与依赖方向；如何做依赖注入

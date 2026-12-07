@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>SSE 示例</title>
+  <style>
+    body{font:14px/1.6 system-ui;max-width:760px;margin:24px auto;padding:0 16px}
+    pre{background:#f6f6f6;padding:8px;min-height:80px;white-space:pre-wrap}
+  </style>
+</head>
+<body>
+  <h2>① 订单状态推送（EventSource，自动重连 + Last-Event-ID 续传）</h2>
+  <p>
+    <button id="sub">订阅</button>
+    <button id="pub">模拟订单状态变更</button>
+    <button id="cut">断开</button>
+  </p>
+  <pre id="orders"></pre>
+
+  <h2>② 大模型式流式输出（fetch + POST + 手动解析 + 可取消）</h2>
+  <p><button id="ask">提问</button> <button id="stop">停止生成</button></p>
+  <pre id="answer"></pre>
+
+<script type="module">
+const $ = (id) => document.getElementById(id)
+let es
+let lastId = ''
+
+$('sub').onclick = () => {
+  es?.close()
+  // EventSource 断线后会自动重连并带上 Last-Event-ID 头；手动重建时用 query 传入
+  es = new EventSource(`/sse/orders${lastId ? `?lastEventId=${lastId}` : ''}`)
+  es.onopen = () => ($('orders').textContent += '[open]\n')
+  es.addEventListener('order.status', (e) => {
+    lastId = e.lastEventId
+    const d = JSON.parse(e.data)
+    $('orders').textContent += `#${e.lastEventId} 订单 ${d.orderId} → ${d.status}\n`
+  })
+  es.addEventListener('reset', () => ($('orders').textContent += '[reset] 历史已过期，需要重新拉取全量\n'))
+  es.onerror = () => ($('orders').textContent += `[error] readyState=${es.readyState}（0=重连中，2=已关闭）\n`)
+}
+$('cut').onclick = () => { es?.close(); $('orders').textContent += '[closed] 再次订阅将从 lastEventId 续传\n' }
+const statuses = ['PAID', 'SHIPPED', 'DELIVERED']
+let n = 0
+$('pub').onclick = () => fetch('/api/orders/status', {
+  method: 'POST', headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ orderId: 'o-1001', status: statuses[n++ % 3] }),
+})
+
+// 与 examples/realtime/lib/sse.js 中 parseSse 相同的规则，精简版
+async function* parseSse(body) {
+  const reader = body.pipeThrough(new TextDecoderStream()).getReader()
+  let buf = ''
+  let ev = { event: 'message', data: [] }
+  for (;;) {
+    const { value, done } = await reader.read()
+    if (done) return
+    buf += value
+    const lines = buf.split(/\r\n|\r|\n/)
+    buf = lines.pop()
+    for (const line of lines) {
+      if (line === '') { if (ev.data.length) yield { event: ev.event, data: ev.data.join('\n') }; ev = { event: 'message', data: [] }; continue }
+      if (line.startsWith(':')) continue
+      const i = line.indexOf(':')
+      const field = i < 0 ? line : line.slice(0, i)
+      const value = i < 0 ? '' : line.slice(i + 1).replace(/^ /, '')
+      if (field === 'data') ev.data.push(value)
+      else if (field === 'event') ev.event = value
+    }
+  }
+}
+
+let ac
+$('ask').onclick = async () => {
+  ac?.abort()
+  ac = new AbortController()
+  $('answer').textContent = ''
+  try {
+    const res = await fetch('/api/completions', {
+      method: 'POST', signal: ac.signal,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prompt: '什么是 SSE？' }),
+    })
+    for await (const e of parseSse(res.body)) {
+      if (e.event === 'token') $('answer').textContent += JSON.parse(e.data).token
+      if (e.event === 'done') $('answer').textContent += '\n[done]'
+    }
+  } catch (err) {
+    if (err.name === 'AbortError') $('answer').textContent += '\n[已取消，服务端停止生成]'
+    else throw err
+  }
+}
+$('stop').onclick = () => ac?.abort()
+</script>
+</body>
+</html>

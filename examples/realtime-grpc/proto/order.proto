@@ -1,0 +1,85 @@
+// 订单服务契约。修改规则（向后兼容）：
+//  - 永远不要修改已有字段的编号或类型；删除字段时用 reserved 占位，防止编号被复用
+//  - 新增字段只能用新编号；proto3 中所有字段都是可选的，老客户端会忽略未知字段
+//  - 枚举第一个值必须是 0 且表示“未指定”，加上类型前缀避免同一 package 内冲突
+syntax = "proto3";
+
+package shop.order.v1;
+
+service OrderService {
+  // 一元调用
+  rpc GetOrder(GetOrderRequest) returns (Order);
+  rpc CreateOrder(CreateOrderRequest) returns (Order);
+  rpc UpdateStatus(UpdateStatusRequest) returns (Order);
+  // 客户端流：批量导入，结束时返回汇总
+  rpc ImportOrders(stream CreateOrderRequest) returns (ImportSummary);
+  // 服务端流：订阅某个用户的订单事件
+  rpc WatchOrders(WatchOrdersRequest) returns (stream OrderEvent);
+  // 双向流：在同一条流上动态订阅/退订多个订单
+  rpc Track(stream TrackRequest) returns (stream OrderEvent);
+}
+
+enum OrderStatus {
+  ORDER_STATUS_UNSPECIFIED = 0;
+  ORDER_STATUS_CREATED = 1;
+  ORDER_STATUS_PAID = 2;
+  ORDER_STATUS_SHIPPED = 3;
+  ORDER_STATUS_CANCELLED = 4;
+}
+
+message OrderItem {
+  string sku = 1;
+  int32 quantity = 2;
+  int64 price_cents = 3; // 金额用整数分，避免浮点误差；int64 在 JS 中以字符串表示
+}
+
+message Order {
+  string id = 1;
+  string user_id = 2;
+  repeated OrderItem items = 3;
+  int64 total_cents = 4;
+  OrderStatus status = 5;
+  int64 created_at_ms = 6;
+  reserved 7;
+  reserved "coupon_code";
+  optional string note = 8; // optional：可以区分“未设置”与“空字符串”
+}
+
+message GetOrderRequest {
+  string id = 1;
+}
+
+message CreateOrderRequest {
+  string user_id = 1;
+  repeated OrderItem items = 2;
+  string idempotency_key = 3;
+  optional string note = 4;
+}
+
+message UpdateStatusRequest {
+  string id = 1;
+  OrderStatus status = 2;
+}
+
+message ImportSummary {
+  int32 created = 1;
+  int32 failed = 2;
+  repeated string errors = 3;
+}
+
+message WatchOrdersRequest {
+  string user_id = 1;
+}
+
+message OrderEvent {
+  string order_id = 1;
+  OrderStatus status = 2;
+  int64 seq = 3;
+}
+
+message TrackRequest {
+  oneof action {
+    string subscribe = 1;
+    string unsubscribe = 2;
+  }
+}

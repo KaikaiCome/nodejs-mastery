@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <title>WebRTC 1 对 1</title>
+  <style>
+    body{font:14px/1.6 system-ui;max-width:900px;margin:24px auto;padding:0 16px}
+    video{width:420px;background:#111;border-radius:6px}
+    #log,#stats{background:#f6f6f6;padding:8px;height:160px;overflow:auto;font:12px monospace;white-space:pre-wrap}
+  </style>
+</head>
+<body>
+  <h2>WebRTC 1 对 1 视频 + DataChannel</h2>
+  <p>
+    房间 <input id="room" value="demo" size="10" />
+    <button id="join">加入</button>
+    <label><input type="checkbox" id="noMedia" /> 不开摄像头（只测 DataChannel）</label>
+  </p>
+  <p>在两个标签页（或两台设备）加入同一房间。</p>
+  <video id="local" autoplay playsinline muted></video>
+  <video id="remote" autoplay playsinline></video>
+  <p><input id="msg" placeholder="DataChannel 消息" /> <button id="sendMsg">发送</button></p>
+  <h4>日志</h4><div id="log"></div>
+  <h4>getStats（选中的候选对）</h4><div id="stats"></div>
+<script type="module">
+const $ = (id) => document.getElementById(id)
+const log = (s) => { $('log').textContent += s + '\n'; $('log').scrollTop = 1e9 }
+
+let ws, myId, pc, dc, peerId, localStream
+
+$('join').onclick = async () => {
+  if (!$('noMedia').checked) {
+    localStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true })
+    $('local').srcObject = localStream
+  }
+  // TURN 临时凭证：用户名带过期时间，凭证是 HMAC，服务器无需存储
+  const ice = await (await fetch('/api/turn-credentials', { headers: { Authorization: 'Bearer demo-user' } })).json()
+  const iceServers = [{ urls: ice.urls, username: ice.username, credential: ice.credential }]
+
+  ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws/signal`)
+  ws.onopen = () => ws.send(JSON.stringify({ type: 'join', room: $('room').value }))
+  ws.onmessage = async ({ data }) => {
+    const msg = JSON.parse(data)
+    if (msg.type === 'joined') {
+      myId = msg.peerId
+      log(`我是 ${myId.slice(0, 8)}，房间已有 ${msg.peers.length} 人`)
+      if (msg.peers[0]) createPeer(msg.peers[0], iceServers)
+    } else if (msg.type === 'peer-joined') {
+      log(`对端加入 ${msg.peerId.slice(0, 8)}`)
+      createPeer(msg.peerId, iceServers)
+    } else if (msg.type === 'signal') {
+      await onSignal(msg.data)
+    } else if (msg.type === 'peer-left') {
+      log('对端离开'); pc?.close(); pc = null; $('remote').srcObject = null
+    } else if (msg.type === 'error') {
+      log(`信令错误：${msg.code}`)
+    }
+  }
+}
+
+const signal = (data) => ws.send(JSON.stringify({ type: 'signal', to: peerId, data }))
+
+// ===== Perfect Negotiation（W3C 推荐模式）：双方都可以随时发起协商，冲突时“礼貌方”让步 =====
+let makingOffer = false
+let ignoreOffer = false
+let polite = false
+
+function createPeer(id, iceServers) {
+  peerId = id
+  polite = myId < peerId // 任意但双方一致的规则
+  log(`我是${polite ? '礼貌' : '不礼貌'}方`)
+  pc = new RTCPeerConnection({ iceServers })
+  localStream?.getTracks().forEach((t) => pc.addTrack(t, localStream))
+
+  // negotiated DataChannel：双方用相同 id 各自创建，不需要额外一轮协商来决定谁创建
+  dc = pc.createDataChannel('chat', { negotiated: true, id: 0 })
+  dc.onopen = () => log('DataChannel 已打开')
+  dc.onmessage = (e) => log(`对端：${e.data}`)
+
+  pc.ontrack = ({ streams }) => { $('remote').srcObject = streams[0] }
+  pc.onicecandidate = ({ candidate }) => signal({ candidate })
+  pc.onnegotiationneeded = async () => {
+    try {
+      makingOffer = true
+      await pc.setLocalDescription() // 无参调用：自动生成 offer 或 answer
+      signal({ description: pc.localDescription })
+    } catch (err) {
+      log(err)
+    } finally {
+      makingOffer = false
+    }
+  }
+  pc.oniceconnectionstatechange = () => {
+    log(`ICE: ${pc.iceConnectionState}`)
+    if (pc.iceConnectionState === 'failed') pc.restartIce() // 网络切换（Wi-Fi→4G）后重新收集候选
+  }
+  pc.onconnectionstatechange = () => log(`连接: ${pc.connectionState}`)
+}
+
+async function onSignal({ description, candidate }) {
+  if (!pc) return
+  try {
+    if (description) {
+      const offerCollision = description.type === 'offer' && (makingOffer || pc.signalingState !== 'stable')
+      ignoreOffer = !polite && offerCollision
+      if (ignoreOffer) return log('glare：忽略对端 offer（我是不礼貌方）')
+      await pc.setRemoteDescription(description) // 礼貌方遇到冲突时会隐式回滚自己的 offer
+      if (description.type === 'offer') {
+        await pc.setLocalDescription()
+        signal({ description: pc.localDescription })
+      }
+    } else if (candidate) {
+      try {
+        await pc.addIceCandidate(candidate)
+      } catch (err) {
+        if (!ignoreOffer) throw err
+      }
+    }
+  } catch (err) {
+    log(err)
+  }
+}
+
+$('sendMsg').onclick = () => {
+  if (dc?.readyState === 'open') { dc.send($('msg').value); log(`我：${$('msg').value}`) }
+}
+
+setInterval(async () => {
+  if (!pc) return
+  const report = await pc.getStats()
+  let out = ''
+  report.forEach((s) => {
+    if (s.type === 'candidate-pair' && s.nominated && s.state === 'succeeded') {
+      const local = report.get(s.localCandidateId)
+      const remote = report.get(s.remoteCandidateId)
+      out += `local=${local?.candidateType} remote=${remote?.candidateType} protocol=${local?.protocol}\n`
+      out += `RTT=${((s.currentRoundTripTime ?? 0) * 1000).toFixed(0)}ms outgoingBitrate=${Math.round((s.availableOutgoingBitrate ?? 0) / 1000)}kbps\n`
+    }
+    if (s.type === 'inbound-rtp' && s.kind === 'video') {
+      out += `video in: ${s.frameWidth ?? '-'}x${s.frameHeight ?? '-'} fps=${s.framesPerSecond ?? '-'} lost=${s.packetsLost} jitter=${s.jitter}\n`
+    }
+  })
+  $('stats').textContent = out || '尚未建立连接'
+}, 1000)
+</script>
+</body>
+</html>

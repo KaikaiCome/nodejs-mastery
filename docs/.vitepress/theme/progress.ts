@@ -8,7 +8,9 @@ export const LABS: Record<string, string> = {
   '/engineering/database': 'cache-singleflight',
   '/bff/resilience': 'resilient-call',
   '/core/process': 'graceful-shutdown',
-  '/engineering/security': 'security'
+  '/engineering/security': 'security',
+  '/realtime/websocket': 'ws-frame',
+  '/realtime/sse': 'sse-parser'
 }
 
 export const READ_KEY = 'nodejs-mastery-progress'
