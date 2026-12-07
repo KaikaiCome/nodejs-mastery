@@ -170,6 +170,9 @@ export class WebSocketConnection extends EventEmitter {
     socket.on('data', (chunk) => this.#onData(chunk))
     socket.on('drain', () => this.emit('drain'))
     socket.on('error', () => {}) // 'close' 总会随后触发，错误在那里统一收敛为 1006
+    // http.Server 的 socket 是 allowHalfOpen 的，升级后 HTTP 层不再处理 'end'：
+    // 对端只发 FIN 而不发 Close 帧时，若不主动结束，这一侧会永远半开，连接（和 server.close()）永远不释放
+    socket.on('end', () => socket.end())
     socket.on('close', () => this.#onSocketClose())
   }
 
